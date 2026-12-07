@@ -1,0 +1,40 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import select
+
+from app.api import auth, dashboard, observability, registrations, users
+from app.core.config import settings
+from app.core.database import SessionLocal
+from app.core.errors import install_error_handlers
+from app.core.security import hash_password
+from app.models import Role, User
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Apply schema changes with alembic upgrade head before starting the API.
+    if settings.seed_admin_password:
+        with SessionLocal() as db:
+            email = settings.seed_admin_email.strip().lower()
+            admin = db.scalar(select(User).where(User.email == email))
+            if admin is None:
+                db.add(User(name="Admin", email=email, password_hash=hash_password(settings.seed_admin_password), role=Role.ADMIN))
+                db.commit()
+    yield
+
+
+app = FastAPI(title="Smart Event Management API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+install_error_handlers(app)
+app.include_router(auth.router, prefix="/api")
+app.include_router(registrations.router, prefix="/api")
+app.include_router(users.router, prefix="/api")
+app.include_router(observability.router, prefix="/api")
+app.include_router(dashboard.router, prefix="/api")
+
+
+@app.get("/api/health", tags=["health"])
+def health():
+    return {"status": "ok"}
