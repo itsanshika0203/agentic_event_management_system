@@ -35,7 +35,9 @@ export default function LoginPage() {
 
   React.useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      router.replace("/dashboard");
+      const next = new URLSearchParams(window.location.search).get("next") ?? "";
+      const isLocalPath = next.startsWith("/") && !next.startsWith("//") && !next.includes("\\");
+      router.replace(isLocalPath ? next : "/dashboard");
     }
   }, [isLoading, isAuthenticated, router]);
 
@@ -53,9 +55,6 @@ export default function LoginPage() {
     try {
       await login(data);
       toast.success("Signed in successfully");
-      const params = new URLSearchParams(window.location.search);
-      const nextPath = params.get("next") || "/dashboard";
-      router.replace(nextPath.startsWith("/") ? nextPath : "/dashboard");
     } catch (err) {
       if (err instanceof ApiError && err.fields) {
         for (const [field, msg] of Object.entries(err.fields)) {

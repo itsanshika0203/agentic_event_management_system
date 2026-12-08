@@ -131,6 +131,7 @@ export const EventOutSchema = z.object({
   description: z.string(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   time: z.string().regex(/^\d{2}:\d{2}$/),
+  duration_minutes: z.number().int().min(1).max(1440).optional(),
   venue_id: z.number().int(),
   venue: VenueOutSchema,
   capacity: z.number().int().positive(),
@@ -148,6 +149,7 @@ export const EventCreateSchema = z.object({
   description: z.string().trim().min(1, "Description is required").max(2000),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
   time: z.string().regex(/^\d{2}:\d{2}$/, "Time must be HH:MM"),
+  duration_minutes: z.coerce.number().int().min(1).max(1440).optional(),
   venue_id: z.coerce.number().int().positive("Select a venue"),
   capacity: z.coerce.number().int().min(1, "Capacity must be at least 1"),
   poster_url: z.string().nullable().optional(),
@@ -188,7 +190,7 @@ export const ChatStepSchema = z.object({
   tool: z.string(),
   input: z.record(z.string(), z.unknown()),
   output_summary: z.string(),
-  status: z.enum(["ok", "error"]),
+  status: z.enum(["ok", "error", "confirmation_required"]),
   latency_ms: z.number().nonnegative(),
 });
 export type ChatStep = z.infer<typeof ChatStepSchema>;
@@ -270,7 +272,7 @@ export const AgentToolCallDetailSchema = z.object({
   tool: z.string(),
   input: z.record(z.string(), z.unknown()),
   output: z.union([z.record(z.string(), z.unknown()), z.string()]),
-  status: z.enum(["ok", "error"]),
+  status: z.enum(["ok", "error", "pending"]),
   latency_ms: z.number().nonnegative(),
   started_at: z.string(),
 });

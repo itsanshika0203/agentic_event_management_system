@@ -263,7 +263,7 @@ export default function VenuesPage() {
       {role === "ADMIN" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Check venue availability</CardTitle>
+            <CardTitle className="text-base">Check venue availability (UTC)</CardTitle>
             <CardDescription>
               Verify whether a venue is free for a given time window (2-hour event slots).
             </CardDescription>

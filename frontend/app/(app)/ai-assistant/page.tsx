@@ -371,6 +371,8 @@ export default function AiAssistantPage() {
                                     <span className="flex items-center gap-1.5 font-mono">
                                       {step.status === "ok" ? (
                                         <CheckCircle2Icon className="size-3.5 text-emerald-600" />
+                                      ) : step.status === "confirmation_required" ? (
+                                        <span className="text-amber-600">Awaiting confirmation</span>
                                       ) : (
                                         <XCircleIcon className="size-3.5 text-destructive" />
                                       )}

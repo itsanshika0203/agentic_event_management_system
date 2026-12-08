@@ -7,7 +7,6 @@ import OverstoryStudioLanding, { type OvsCase } from "@/components/landing/overs
 import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
-import { mockApi } from "@/lib/mock";
 import type { EventOut } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 
@@ -28,7 +27,6 @@ export default function LandingPage() {
     let active = true;
     api.events
       .listPublic(4)
-      .catch(() => mockApi.events.listPublic(4))
       .then((items) => {
         if (active) setPublicEvents(items);
       })

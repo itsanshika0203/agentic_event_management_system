@@ -430,7 +430,7 @@ export const mockApi = {
           tool: s.tool,
           input: s.input,
           output: { summary: s.output_summary },
-          status: s.status,
+          status: s.status === "confirmation_required" ? "pending" : s.status,
           latency_ms: s.latency_ms,
           started_at: new Date().toISOString(),
         })),
