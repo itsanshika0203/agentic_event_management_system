@@ -1,6 +1,7 @@
 from datetime import date, datetime, time
+import re
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_serializer
 from typing import Annotated, Literal
 
 from app.models import RegistrationStatus, Role
@@ -9,7 +10,7 @@ from app.models import RegistrationStatus, Role
 class UserCreate(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     email: EmailStr
-    password: Annotated[str, StringConstraints(min_length=8, max_length=128, pattern=r"^(?=.*[A-Za-z])(?=.*\d).+$")]
+    password: Annotated[str, StringConstraints(min_length=8, max_length=128, pattern=re.compile(r"^(?=.*[A-Za-z])(?=.*\d).+$"))]
 
 
 class LoginInput(BaseModel):
@@ -60,6 +61,10 @@ class EventOut(BaseModel):
     created_by: int
     poster_url: str | None = None
     my_registration_status: RegistrationStatus | None = None
+
+    @field_serializer("time")
+    def serialize_time(self, value: time) -> str:
+        return value.isoformat(timespec="minutes")
 
 
 class RegistrationOut(BaseModel):
