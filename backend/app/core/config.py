@@ -12,9 +12,8 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     seed_admin_email: str = "admin@example.com"
     seed_admin_password: str | None = None
-    llm_api_key: str = ""
-    llm_model: str = "gpt-4o-mini"
-    llm_base_url: str | None = None
+    openrouter_api_key: str = ""
+    openrouter_model: str = "openai/gpt-4o-mini"
     llm_timeout_s: float = 30
     agent_max_steps: int = 6
     tool_max_retries: int = 2

@@ -5,7 +5,7 @@ Next.js and FastAPI application for managing events, venues, and registrations. 
 ## Run locally with Docker Compose
 
 1. Copy `.env.example` to `.env`. Set a unique hexadecimal `POSTGRES_PASSWORD`, a random `JWT_SECRET`, and a strong `SEED_ADMIN_PASSWORD`. The initial admin email is `admin@example.com`.
-2. Set `LLM_API_KEY` for chat. To use another OpenAI-compatible provider, set `LLM_BASE_URL` and `LLM_MODEL` as well. Set `OPENAI_API_KEY` before indexing to use OpenAI embeddings. Otherwise, indexing and retrieval use local feature hashing.
+2. Set `OPENROUTER_API_KEY` for chat. The default `OPENROUTER_MODEL` is `openai/gpt-4o-mini`. If you choose another model, use its OpenRouter ID and check that it supports tool calling. Policy indexing and retrieval use local feature hashing by default. `OPENAI_API_KEY` is optional for embeddings.
 3. Start and seed the application:
 
    ```shell
@@ -15,7 +15,7 @@ Next.js and FastAPI application for managing events, venues, and registrations. 
 
 4. Open `http://localhost:3000`. Register a regular user to try the participant workflow. Use the seeded admin account for event management and Agent Activity.
 
-The seed command creates a demo workshop and indexes the bundled policy PDFs. Rerun it after changing the embedding provider so existing documents are reindexed with the chosen model. Enter event and venue availability times in UTC. Events default to 60 minutes, and the event form accepts durations up to 24 hours.
+The seed command populates five venues and twelve upcoming events, then indexes the bundled policy PDFs. Rerun it to fill out an earlier demo database or after changing the embedding provider. Existing events on the same date are kept, and conflicting slots are skipped. Enter event and venue availability times in UTC. Events default to 60 minutes, and the event form accepts durations up to 24 hours.
 
 ## Demo
 

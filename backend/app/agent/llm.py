@@ -31,7 +31,7 @@ class OpenAIChatClient:
 
     def __init__(self, api_key: str, model: str, base_url: str | None = None, timeout_s: float = 30.0):
         if not api_key:
-            raise LLMError("LLM_API_KEY is not set")
+            raise LLMError("OPENROUTER_API_KEY is not set")
         try:
             from openai import OpenAI
         except ImportError as exc:  # pragma: no cover
@@ -65,7 +65,7 @@ class MissingKeyLLM:
     """Used when no key is configured: every call fails with a clear LLMError."""
 
     def chat(self, messages, tools):
-        raise LLMError("LLM_API_KEY is not set")
+        raise LLMError("OPENROUTER_API_KEY is not set")
 
 
 class ScriptedLLM:
@@ -83,9 +83,14 @@ class ScriptedLLM:
 
 
 def build_llm(settings) -> LLMClient:
-    if not settings.llm_api_key:
+    if not settings.openrouter_api_key:
         return MissingKeyLLM()
-    return OpenAIChatClient(settings.llm_api_key, settings.llm_model, settings.llm_base_url, settings.llm_timeout_s)
+    return OpenAIChatClient(
+        settings.openrouter_api_key,
+        settings.openrouter_model,
+        "https://openrouter.ai/api/v1",
+        settings.llm_timeout_s,
+    )
 
 
 def assistant_message(reply: LLMReply) -> dict[str, Any]:

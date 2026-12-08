@@ -34,7 +34,7 @@ def stub():
 
 @pytest.fixture
 def settings():
-    return Settings(llm_api_key="test", agent_max_steps=6, tool_max_retries=2,
+    return Settings(openrouter_api_key="test", agent_max_steps=6, tool_max_retries=2,
                     tool_retry_backoff_s=0, use_stub_services=True)
 
 
