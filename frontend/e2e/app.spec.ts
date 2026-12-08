@@ -33,7 +33,7 @@ test.describe("EventIQ End-to-End (Mock Mode)", () => {
     await expect(page.getByTestId("cancel-registration-btn")).toBeVisible();
 
     // Client-side navigation to /ai-assistant via header icon
-    await page.getByRole("button", { name: "Open AI Assistant" }).click();
+    await page.getByRole("link", { name: "Open AI Assistant" }).click();
     await expect(page).toHaveURL(/\/ai-assistant/);
 
     await page.getByRole("button", { name: "Find an AI workshop this weekend" }).click();

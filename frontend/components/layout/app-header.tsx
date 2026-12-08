@@ -20,7 +20,7 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
 } from "@/components/ui/breadcrumb";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -86,15 +86,13 @@ export function AppHeader() {
       </div>
 
       <div className="flex items-center gap-2">
-        <Button
-          size="icon-sm"
-          variant="outline"
+        <Link
+          href="/ai-assistant"
           aria-label="Open AI Assistant"
-          render={<Link href="/ai-assistant" />}
-          nativeButton={false}
+          className={buttonVariants({ size: "icon-sm", variant: "outline" })}
         >
           <BotMessageSquareIcon />
-        </Button>
+        </Link>
 
         <Button
           size="icon-sm"

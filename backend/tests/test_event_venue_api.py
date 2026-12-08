@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,6 +18,7 @@ from app.core.database import Base, get_db
 from app.core.security import create_access_token
 from app.main import app
 from app.models import AgentRun, Role, ToolCall, User
+from app.rag.pipeline import ingest_file
 
 
 @pytest.mark.parametrize("database_type", ["sqlite", "pgvector"])
@@ -35,6 +37,8 @@ def test_admin_event_lifecycle_with_venue_and_agent(monkeypatch, database_type):
             User(id=2, name="User", email="user@example.com", password_hash="unused", role=Role.USER),
         ])
         db.commit()
+        if database_type == "pgvector":
+            ingest_file(db, Path(__file__).resolve().parents[1] / "documents" / "cancellation_policy.pdf")
 
     def test_db():
         with Session(engine) as db:
@@ -67,12 +71,26 @@ def test_admin_event_lifecycle_with_venue_and_agent(monkeypatch, database_type):
             assert events.json()["total"] == 1
             event_id = event.json()["id"]
             event_url = f"/api/events/{event_id}"
-            llm = ScriptedLLM([
+            replies = [
                 LLMReply(tool_calls=[ToolCallRequest("search", "search_events", {"keyword": "workshop"})]),
                 LLMReply(content="I found the AI Workshop."),
+                LLMReply(tool_calls=[ToolCallRequest("availability", "check_venue_availability", {
+                    "venue_id": venue_id, "start": "2099-01-01T11:00:00Z", "end": "2099-01-01T12:00:00Z",
+                })]),
                 LLMReply(tool_calls=[ToolCallRequest("register", "register_participant", {"event_id": event_id})]),
                 LLMReply(content="You are registered."),
-            ])
+            ]
+            if database_type == "pgvector":
+                replies.extend([
+                    LLMReply(tool_calls=[ToolCallRequest("policy", "search_event_policy", {
+                        "query": "registration cancellation policy",
+                    })]),
+                    LLMReply(content="See cancellation_policy.pdf."),
+                ])
+            replies.append(LLMReply(tool_calls=[
+                ToolCallRequest("cancel", "cancel_registration", {"event_id": event_id}),
+            ]))
+            llm = ScriptedLLM(replies)
             runner = AgentRunner(llm, settings, memory=DatabaseSessionStore(), runlog=DatabaseRunLogger())
             app.dependency_overrides[get_agent_runner] = lambda: runner
             search = client.post("/api/chat", json={"message": "Find the AI workshop"}, headers=user)
@@ -84,12 +102,35 @@ def test_admin_event_lifecycle_with_venue_and_agent(monkeypatch, database_type):
             }, headers=user)
             assert chat.status_code == 200, chat.text
             assert chat.json()["session_id"] == search.json()["session_id"]
-            assert chat.json()["steps"][0]["status"] == "ok"
+            assert [step["tool"] for step in chat.json()["steps"]] == [
+                "check_venue_availability", "register_participant",
+            ]
+            assert all(step["status"] == "ok" for step in chat.json()["steps"])
             assert client.get(event_url, headers=user).json()["my_registration_status"] == "REGISTERED"
             with Session(engine) as db:
                 run = db.get(AgentRun, chat.json()["run_id"])
                 assert run.status == "ok"
                 assert db.query(ToolCall).filter_by(run_id=run.run_id, tool="register_participant").count() == 1
+            session_id = chat.json()["session_id"]
+            if database_type == "pgvector":
+                policy = client.post("/api/chat", json={
+                    "message": "What is the cancellation policy?", "session_id": session_id,
+                }, headers=user)
+                assert policy.status_code == 200, policy.text
+                policy_step = policy.json()["steps"][0]
+                assert policy_step["status"] == "ok"
+                assert not policy_step["output_summary"].startswith("0 ")
+                assert "cancellation_policy.pdf" in policy.json()["reply"]
+            pending = client.post("/api/chat", json={
+                "message": "Cancel my registration", "session_id": session_id,
+            }, headers=user)
+            assert pending.json()["steps"][0]["status"] == "confirmation_required"
+            assert client.get(event_url, headers=user).json()["my_registration_status"] == "REGISTERED"
+            logged = client.get(f"/api/admin/agent-runs/{pending.json()['run_id']}", headers=admin)
+            assert logged.json()["tool_calls"][0]["status"] == "pending"
+            confirmed = client.post("/api/chat", json={"message": "yes", "session_id": session_id}, headers=user)
+            assert confirmed.json()["steps"][0]["status"] == "ok"
+            assert client.get(event_url, headers=user).json()["my_registration_status"] == "CANCELLED"
             cancelled = client.delete(event_url, headers=admin)
             assert cancelled.json()["status"] == "CANCELLED"
             assert client.get(availability, headers=user).json()["available"] is True
