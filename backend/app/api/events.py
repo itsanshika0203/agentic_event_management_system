@@ -1,12 +1,12 @@
-from datetime import date, time
+from datetime import date, datetime, time, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.venues import PageNumber, PageSize, get_venue
+from app.api.venues import MAX_EVENT_MINUTES, PageNumber, PageSize, get_venue, overlapping_events
 from app.core.database import get_db
 from app.core.errors import ApiError
 from app.dependencies import get_current_user, require_admin
@@ -22,10 +22,18 @@ class EventInput(BaseModel):
     description: str = Field(max_length=2000)
     date: date
     time: time
+    duration_minutes: int = Field(default=60, ge=1, le=MAX_EVENT_MINUTES)
     venue_id: int = Field(gt=0)
     capacity: int = Field(gt=0)
     poster_url: str | None = Field(default=None, max_length=2_000_000)
     status: EventStatus = EventStatus.SCHEDULED
+
+    @field_validator("time")
+    @classmethod
+    def require_local_time(cls, value: time) -> time:
+        if value.tzinfo is not None:
+            raise ValueError("Use a UTC time without an offset")
+        return value
 
 
 def get_event(db: Session, event_id: int, *, lock: bool = False) -> Event:
@@ -71,14 +79,10 @@ def validate_event(db: Session, event: Event) -> None:
         raise ApiError(409, "EVENT_CAPACITY_TOO_LOW", "Capacity cannot be lower than existing registrations")
     if event.status != EventStatus.SCHEDULED:
         return
-    query = select(Event.id).where(
-        Event.venue_id == event.venue_id, Event.date == event.date, Event.time == event.time,
-        Event.status == EventStatus.SCHEDULED,
-    )
-    if event.id is not None:
-        query = query.where(Event.id != event.id)
-    if db.scalar(query.limit(1)) is not None:
-        raise ApiError(409, "VENUE_UNAVAILABLE", "A scheduled event already starts at this venue at that time")
+    start = datetime.combine(event.date, event.time)
+    end = start + timedelta(minutes=event.duration_minutes)
+    if overlapping_events(db, venue.id, start, end, event.id):
+        raise ApiError(409, "VENUE_UNAVAILABLE", "This time overlaps another event at the venue")
 
 
 @router.get("/public", response_model=list[EventOut])

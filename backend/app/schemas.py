@@ -52,6 +52,7 @@ class EventOut(BaseModel):
     description: str
     date: date
     time: time
+    duration_minutes: int = 60
     venue_id: int
     venue: VenueOut
     capacity: int
@@ -88,7 +89,7 @@ class ToolCallOut(BaseModel):
     tool: str
     input: dict[str, object]
     output: dict[str, object] | str
-    status: Literal["ok", "error"]
+    status: Literal["ok", "error", "pending"]
     latency_ms: float
     started_at: datetime
 

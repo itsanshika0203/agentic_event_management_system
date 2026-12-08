@@ -188,7 +188,7 @@ export const ChatStepSchema = z.object({
   tool: z.string(),
   input: z.record(z.string(), z.unknown()),
   output_summary: z.string(),
-  status: z.enum(["ok", "error"]),
+  status: z.enum(["ok", "error", "confirmation_required"]),
   latency_ms: z.number().nonnegative(),
 });
 export type ChatStep = z.infer<typeof ChatStepSchema>;
@@ -270,7 +270,7 @@ export const AgentToolCallDetailSchema = z.object({
   tool: z.string(),
   input: z.record(z.string(), z.unknown()),
   output: z.union([z.record(z.string(), z.unknown()), z.string()]),
-  status: z.enum(["ok", "error"]),
+  status: z.enum(["ok", "error", "pending"]),
   latency_ms: z.number().nonnegative(),
   started_at: z.string(),
 });

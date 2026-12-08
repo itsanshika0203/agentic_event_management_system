@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
-from app.api import auth, dashboard, events, observability, registrations, users, venues
+from app.api import auth, chat, dashboard, events, observability, registrations, users, venues
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.errors import install_error_handlers
@@ -35,6 +35,7 @@ app.include_router(observability.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(events.router, prefix="/api")
 app.include_router(venues.router, prefix="/api")
+app.include_router(chat.router)
 
 
 @app.get("/api/health", tags=["health"])

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
@@ -15,6 +15,7 @@ from app.schemas import EventOut, VenueOut
 router = APIRouter(prefix="/venues", tags=["venues"])
 PageNumber = Annotated[int, Query(ge=1)]
 PageSize = Annotated[int, Query(ge=1, le=100)]
+MAX_EVENT_MINUTES = 24 * 60
 
 
 class VenueInput(BaseModel):
@@ -29,6 +30,24 @@ def get_venue(db: Session, venue_id: int, *, lock: bool = False) -> Venue:
     if venue is None:
         raise ApiError(404, "VENUE_NOT_FOUND", "Venue not found")
     return venue
+
+
+def overlapping_events(db: Session, venue_id: int, start: datetime, end: datetime, exclude_id: int | None = None):
+    earliest = start - timedelta(minutes=MAX_EVENT_MINUTES)
+    query = select(Event).where(
+        Event.venue_id == venue_id,
+        Event.status == EventStatus.SCHEDULED,
+        Event.date.between(earliest.date(), end.date()),
+    ).order_by(Event.date, Event.time, Event.id)
+    if exclude_id is not None:
+        query = query.where(Event.id != exclude_id)
+    overlaps = []
+    for event in db.scalars(query):
+        event_start = datetime.combine(event.date, event.time)
+        event_end = event_start + timedelta(minutes=event.duration_minutes)
+        if event_start < end and start < event_end:
+            overlaps.append(event)
+    return overlaps
 
 
 @router.get("", dependencies=[Depends(get_current_user)])
@@ -78,12 +97,5 @@ def venue_availability(venue_id: int, start: datetime, end: datetime, db: Sessio
     if start >= end:
         raise ApiError(422, "INVALID_TIME_RANGE", "Start must be before end")
     venue = get_venue(db, venue_id)
-    events = db.scalars(select(Event).where(
-        Event.venue_id == venue.id, Event.status == EventStatus.SCHEDULED,
-        Event.date.between(start.date(), end.date()),
-    ).order_by(Event.date, Event.time))
-    conflicts = [
-        EventOut.model_validate(event) for event in events
-        if start <= datetime.combine(event.date, event.time) < end
-    ]
+    conflicts = [EventOut.model_validate(event) for event in overlapping_events(db, venue.id, start, end)]
     return dict(available=not conflicts, conflicts=conflicts)
