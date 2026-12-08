@@ -93,6 +93,7 @@ export function EventFormDialog({ open, onOpenChange, event }: EventFormDialogPr
       description: event?.description ?? "",
       date: event?.date ?? "",
       time: event?.time ?? "10:00",
+      duration_minutes: event?.duration_minutes ?? 60,
       venue_id: event?.venue_id ?? venues[0]?.id ?? 1,
       capacity: event?.capacity ?? 20,
       poster_url: event?.poster_url ?? null,
@@ -106,6 +107,7 @@ export function EventFormDialog({ open, onOpenChange, event }: EventFormDialogPr
         description: event?.description ?? "",
         date: event?.date ?? "",
         time: event?.time ?? "10:00",
+        duration_minutes: event?.duration_minutes ?? 60,
         venue_id: event?.venue_id ?? venues[0]?.id ?? 1,
         capacity: event?.capacity ?? 20,
         poster_url: event?.poster_url ?? null,
@@ -270,10 +272,16 @@ export function EventFormDialog({ open, onOpenChange, event }: EventFormDialogPr
               {errors.date && <p className="text-xs text-destructive">{errors.date.message}</p>}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ev-time">Time (24h)</Label>
+              <Label htmlFor="ev-time">Start time (UTC)</Label>
               <Input id="ev-time" type="time" {...register("time")} />
               {errors.time && <p className="text-xs text-destructive">{errors.time.message}</p>}
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="ev-duration">Duration (minutes)</Label>
+            <Input id="ev-duration" type="number" min={1} max={1440} {...register("duration_minutes")} />
+            {errors.duration_minutes && <p className="text-xs text-destructive">{errors.duration_minutes.message}</p>}
           </div>
 
           <div className="grid grid-cols-2 gap-3">

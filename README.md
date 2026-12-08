@@ -15,7 +15,7 @@ Next.js and FastAPI application for managing events, venues, and registrations. 
 
 4. Open `http://localhost:3000`. Register a regular user to try the participant workflow. Use the seeded admin account for event management and Agent Activity.
 
-The seed command creates a demo workshop and indexes the bundled policy PDFs. Rerun it after changing the embedding provider so existing documents are reindexed with the chosen model. Event times are stored as UTC. Events default to 60 minutes, and the API accepts durations up to 24 hours.
+The seed command creates a demo workshop and indexes the bundled policy PDFs. Rerun it after changing the embedding provider so existing documents are reindexed with the chosen model. Enter event and venue availability times in UTC. Events default to 60 minutes, and the event form accepts durations up to 24 hours.
 
 ## Demo
 

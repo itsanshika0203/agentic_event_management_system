@@ -118,10 +118,12 @@ describe("Mock API & Business Rules", () => {
       description: "Valid event",
       date: "2030-01-10",
       time: "10:00",
+      duration_minutes: 120,
       venue_id: 1,
       capacity: 50,
     });
     expect(created.id).toBeGreaterThan(0);
+    expect(created.duration_minutes).toBe(120);
 
     // Overlapping 2-hour slot on same venue fails
     await expect(

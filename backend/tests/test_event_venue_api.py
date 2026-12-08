@@ -1,3 +1,6 @@
+import os
+
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -16,9 +19,16 @@ from app.main import app
 from app.models import AgentRun, Role, ToolCall, User
 
 
-def test_admin_event_lifecycle_with_venue_and_agent(monkeypatch):
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(engine)
+@pytest.mark.parametrize("database_type", ["sqlite", "pgvector"])
+def test_admin_event_lifecycle_with_venue_and_agent(monkeypatch, database_type):
+    if database_type == "sqlite":
+        engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        Base.metadata.create_all(engine)
+    else:
+        url = os.environ.get("PGVECTOR_TEST_DATABASE_URL")
+        if not url:
+            pytest.skip("Set PGVECTOR_TEST_DATABASE_URL to a migrated disposable database")
+        engine = create_engine(url)
     with Session(engine) as db:
         db.add_all([
             User(id=1, name="Admin", email="admin@example.com", password_hash="unused", role=Role.ADMIN),

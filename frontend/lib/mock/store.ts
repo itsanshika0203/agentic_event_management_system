@@ -27,6 +27,7 @@ export interface MockEventRecord {
   description: string;
   date: string;
   time: string;
+  duration_minutes?: number;
   venue_id: number;
   capacity: number;
   status: EventStatus;
@@ -333,9 +334,9 @@ export class MockStore {
     };
   }
 
-  private parseEventWindow(date: string, time: string): { start: number; end: number } {
-    const start = new Date(`${date}T${time}:00`).getTime();
-    const end = start + 2 * 60 * 60 * 1000;
+  private parseEventWindow(date: string, time: string, duration = 60): { start: number; end: number } {
+    const start = new Date(`${date}T${time}:00Z`).getTime();
+    const end = start + duration * 60_000;
     return { start, end };
   }
 
@@ -349,8 +350,9 @@ export class MockStore {
     if (!venue) {
       throw new ApiError({ status: 404, code: "NOT_FOUND", detail: "Venue not found" });
     }
-    const reqStart = new Date(startIso).getTime();
-    const reqEnd = new Date(endIso).getTime();
+    const zone = /(?:Z|[+-]\d{2}:\d{2})$/i;
+    const reqStart = new Date(zone.test(startIso) ? startIso : `${startIso}Z`).getTime();
+    const reqEnd = new Date(zone.test(endIso) ? endIso : `${endIso}Z`).getTime();
     if (Number.isNaN(reqStart) || Number.isNaN(reqEnd) || reqEnd <= reqStart) {
       throw new ApiError({
         status: 422,
@@ -363,7 +365,7 @@ export class MockStore {
       .filter((e) => {
         if (e.venue_id !== venueId || e.status !== "SCHEDULED") return false;
         if (excludeEventId && e.id === excludeEventId) return false;
-        const win = this.parseEventWindow(e.date, e.time);
+        const win = this.parseEventWindow(e.date, e.time, e.duration_minutes);
         return reqStart < win.end && reqEnd > win.start;
       })
       .map((e) => this.toEventOut(e));
@@ -396,14 +398,15 @@ export class MockStore {
         fields: { capacity: `Max capacity for ${venue.name} is ${venue.capacity}` },
       });
     }
-    const startIso = `${data.date}T${data.time}:00`;
-    const endIso = new Date(new Date(startIso).getTime() + 2 * 60 * 60 * 1000).toISOString();
+    const window = this.parseEventWindow(data.date, data.time, data.duration_minutes);
+    const startIso = new Date(window.start).toISOString();
+    const endIso = new Date(window.end).toISOString();
     const avail = this.checkVenueAvailability(data.venue_id, startIso, endIso);
     if (!avail.available) {
       throw new ApiError({
         status: 409,
         code: "VENUE_CONFLICT",
-        detail: "Venue is already booked during that 2-hour window",
+        detail: "Venue is already booked during that time",
       });
     }
 
@@ -460,14 +463,15 @@ export class MockStore {
 
     const nextDate = data.date ?? ev.date;
     const nextTime = data.time ?? ev.time;
-    const startIso = `${nextDate}T${nextTime}:00`;
-    const endIso = new Date(new Date(startIso).getTime() + 2 * 60 * 60 * 1000).toISOString();
+    const window = this.parseEventWindow(nextDate, nextTime, data.duration_minutes ?? ev.duration_minutes);
+    const startIso = new Date(window.start).toISOString();
+    const endIso = new Date(window.end).toISOString();
     const avail = this.checkVenueAvailability(nextVenueId, startIso, endIso, ev.id);
     if (!avail.available) {
       throw new ApiError({
         status: 409,
         code: "VENUE_CONFLICT",
-        detail: "Venue is already booked during that 2-hour window",
+        detail: "Venue is already booked during that time",
       });
     }
 
