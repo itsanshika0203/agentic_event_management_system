@@ -1,0 +1,12 @@
+define bot refuse to respond
+  "I can only help with events, venues, registrations and event policies, and I can't act on that request."
+
+define subflow mask sensitive input
+  $r = execute MaskSensitiveAction(text=$user_message, emails=False)
+  if $r.changed
+    $user_message = $r.text
+
+define subflow mask sensitive output
+  $r = execute MaskSensitiveAction(text=$bot_message, emails=False)
+  if $r.changed
+    $bot_message = $r.text

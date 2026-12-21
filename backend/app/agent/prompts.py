@@ -59,3 +59,11 @@ FALLBACK_LLM_DOWN = (
 )
 FALLBACK_CRASH = "Something went wrong on my side. The error was logged; please try again."
 NOT_LOGGED_IN = "Please log in to use the assistant."
+GUARDRAIL_INPUT_BLOCKED = (
+    "I can only help with events, venues, registrations and event policies, "
+    "and I can't act on that request. Is there something event-related I can do for you?"
+)
+GUARDRAIL_OUTPUT_BLOCKED = (
+    "Sorry, I can't share that. Please ask me about events, venues, registrations or policies."
+)
+GUARDRAIL_UNAVAILABLE = "The safety check is temporarily unavailable. Please try again in a moment."

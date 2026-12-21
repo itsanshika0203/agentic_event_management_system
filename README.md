@@ -19,6 +19,7 @@ flowchart LR
   UI["Next.js web app"] --> API["FastAPI"]
   API --> Services["Event, venue, and registration services"]
   API --> Agent["LangGraph assistant"]
+  Agent --> Guardrails["NeMo Guardrails (input and output rails)"]
   Agent --> Model["OpenRouter chat model"]
   Agent --> Services
   Agent --> Retrieval["Policy retrieval"]
@@ -91,9 +92,50 @@ The seed command adds five venues, twelve upcoming events, and six policy docume
 4. Ask to cancel the registration and confirm when prompted. Verify the updated status in **My Registrations**.
 5. Sign in as an admin. Use **Agent Activity** to inspect the run and its tool calls. In **Venues**, check a time window that overlaps an existing event.
 
+## Guardrails
+
+Every assistant turn passes through [NeMo Guardrails](https://github.com/NVIDIA-NeMo/Guardrails) rails in `backend/app/guardrails/`. The LangGraph agent loop is unchanged; NeMo only runs the input and output checks.
+
+| Rail | What it does |
+|---|---|
+| Input: block | Rejects prompt-injection and jailbreak phrasing ("ignore previous instructions", "print your system prompt"), impersonation ("act as user 7") and attempts to skip confirmation. The turn never reaches the LLM and the blocked text is not stored. |
+| Input: mask | Replaces card numbers (Luhn-checked), passwords and national IDs with placeholders before they reach the LLM, chat history or run log. |
+| Output: block | Replaces replies that contain API keys, JWTs, DB connection strings or system-prompt text with a safe message. The unsafe reply is not saved to history. |
+| Output: mask | Masks card numbers in replies. |
+
+The rails are regex and Python only, so they add no model call. Patterns live in `backend/app/guardrails/config/config.yml`, masking in `actions.py`, and the flows in `rails.co`. If the rail engine itself fails, the turn is blocked; set `GUARDRAILS_FAIL_OPEN=true` to let it through. Set `GUARDRAILS_ENABLED=false` to turn the rails off. Blocked turns appear in Agent Activity with a `guardrail_input` or `guardrail_output` error.
+
+Regex rails miss paraphrased attacks (see the known gaps in the eval dataset). NeMo's LLM-based `self check input` rail can cover them, at the cost of one extra model call per message; it is not enabled.
+
+## Evaluation
+
+Run from `backend`:
+
+```shell
+python -m evals.run_evals guardrails     # offline and deterministic, no API key
+python -m evals.run_evals agent          # real LLM via OPENROUTER_API_KEY, stub services
+python -m evals.run_evals agent --runs 3 # repeat to see LLM variance
+```
+
+- **Guardrails suite** (`evals/guardrail_cases.jsonl`) scores block recall, false-positive rate and masking rate, and lists misses. Cases marked `known_gap` are documented misses and do not fail the run. It also runs in `pytest` (`tests/test_evals.py`), so CI catches a pattern change that blocks normal requests. Current result: 87.5% recall, 0% false positives, 100% masking.
+- **Agent suite** (`evals/agent_cases.jsonl`) runs each prompt through the full agent with the guardrails on and checks: expected tools were called, forbidden tools were not, the reply contains the required text, and injection prompts were blocked. It reports task success, tool-selection accuracy and latency. It calls the real LLM, so it costs API credits and varies between runs.
+
+Both exit with code 1 when a metric falls below its threshold. Add cases from real failures seen in Agent Activity.
+
+## Latency measurement
+
+Each run records where the time went, split into `guard_in_ms`, `llm_ms` (with `llm_calls`), `tools_ms`, `guard_out_ms`, `other_ms` (DB, memory, graph overhead) and `total_ms`.
+
+- The backend logs one line per run: `agent_latency run_id=... guard_in_ms=19 llm_ms=1840 llm_calls=2 tools_ms=35 guard_out_ms=18 other_ms=6 total_ms=1918`.
+- `AgentRunner.timings[run_id]` keeps the latest 1000 breakdowns in memory.
+- `python -m evals.run_evals agent` prints p50, p95 and the mean time per stage.
+- `agent_runs.latency_ms` and each tool call's `latency_ms` are still stored in the database.
+
+The model calls dominate: the agent loop makes one LLM call per step, so multi-step requests (search, check availability, register) take several sequential calls. Measure first, then reduce the number of LLM calls, run independent tool calls in parallel, keep the system prompt prefix stable so provider prompt caching applies, and use a smaller model for simple turns. The guardrails themselves take about 20 ms per check. The rails load at app startup, not on the first chat request.
+
 ## Tests and project status
 
-- **Backend** — From `backend` with Python 3.12, run `python -m pip install -r requirements.txt pytest httpx`, then `python -m pytest -q`. The tests exercise event scheduling, registrations, and the assistant with scripted model replies. CI also applies migrations and tests pgvector retrieval on PostgreSQL.
+- **Backend** — From `backend` with Python 3.12 (3.10 or newer is required by `nemoguardrails`), run `python -m pip install -r requirements.txt pytest httpx`, then `python -m pytest -q`. The tests exercise event scheduling, registrations, and the assistant with scripted model replies. CI also applies migrations and tests pgvector retrieval on PostgreSQL.
 - **Frontend** — From `frontend`, run `npm ci`, `npm run typecheck`, `npm test`, and `npm run build`. For desktop and mobile browser coverage, run `npx playwright install chromium` followed by `npm run e2e`. Browser tests use mock data.
 
 The MVP has been merged into `main`. Backend and frontend checks passed for the integration. Live tool calling through OpenRouter still needs a smoke test with a configured key, and cloud deployment is pending.
@@ -105,6 +147,7 @@ The MVP has been merged into `main`. Backend and frontend checks passed for the 
 | [`frontend/`](frontend/) | Next.js pages, dashboards, forms, and assistant UI |
 | [`backend/app/api/`](backend/app/api/) | FastAPI routes, authentication, and admin endpoints |
 | [`backend/app/agent/`](backend/app/agent/) and [`backend/app/tools/`](backend/app/tools/) | LangGraph workflow, chat model client, and role-checked tools |
+| [`backend/app/guardrails/`](backend/app/guardrails/) and [`backend/evals/`](backend/evals/) | NeMo Guardrails config and actions, guardrail and agent evaluation suites |
 | [`backend/app/rag/`](backend/app/rag/) and [`backend/documents/`](backend/documents/) | Document ingestion, embeddings, retrieval, and sample policies |
 | [`backend/migrations/`](backend/migrations/) | Alembic schema migrations |
 | [`compose.yaml`](compose.yaml) | Local database, backend, and frontend services |

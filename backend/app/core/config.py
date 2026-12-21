@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     agent_max_steps: int = 6
     tool_max_retries: int = 2
     tool_retry_backoff_s: float = 0.3
+    guardrails_enabled: bool = True
+    guardrails_fail_open: bool = False  # False: if a rail crashes, block the message
     use_stub_services: bool = False
     openai_api_key: str = ""
     embedding_model: str = "text-embedding-3-small"

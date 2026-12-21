@@ -23,4 +23,5 @@ class AgentState(TypedDict, total=False):
     pending_action: dict[str, Any] | None   # waiting for yes/no
     awaiting_confirmation: bool
     handled: bool
+    timings: dict[str, int]                 # per-stage latency: llm_ms, llm_calls, tools_ms
     errors: list[str]

@@ -36,3 +36,12 @@ The API is available at `http://localhost:8000`; OpenAPI docs are at `/docs`. An
 Errors use `{ "detail": "...", "code": "..." }`, with optional `fields`. Registration rules and service signatures live in `app/services/registration_service.py`; event-row locking serializes capacity checks on PostgreSQL, and a unique `(user_id, event_id)` constraint prevents duplicate records.
 
 The migrations supply `users`, `venues`, `events`, `registrations`, `agent_sessions`, `agent_runs`, `tool_calls`, and `audit_logs`. Event and venue APIs are not included in this Member 1 backend slice. Registration service functions add audit entries in the same transaction. `app/services/observability_service.py` contains the session/run/tool-call write helpers for the LangChain integration to use; those helpers leave commit control to the caller.
+
+## Guardrails, evals and latency
+
+See the root [README](../README.md) for the full description. Quick reference:
+
+- Rails: `app/guardrails/` (`service.py` wrapper, `config/config.yml`, `config/actions.py`, `config/rails.co`), wired into `AgentRunner.run` in `app/agent/runner.py`.
+- Settings: `GUARDRAILS_ENABLED` (default true) and `GUARDRAILS_FAIL_OPEN` (default false). Requires Python 3.10 or newer.
+- Evals: `python -m evals.run_evals guardrails` (offline) and `python -m evals.run_evals agent` (needs `OPENROUTER_API_KEY`).
+- Latency: per-run `agent_latency` log line and `AgentRunner.timings`, split by guardrails, LLM, tools and other.
