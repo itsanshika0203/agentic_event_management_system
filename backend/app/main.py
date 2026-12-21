@@ -22,6 +22,8 @@ async def lifespan(_: FastAPI):
             if admin is None:
                 db.add(User(name="Admin", email=email, password_hash=hash_password(settings.seed_admin_password), role=Role.ADMIN))
                 db.commit()
+    # Build the agent (and load NeMo Guardrails) at startup, not on the first chat request.
+    chat.get_agent_runner()
     yield
 
 
