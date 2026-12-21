@@ -74,6 +74,15 @@ def _working(state: AgentState) -> dict:
     return w
 
 
+def _add_time(state: dict, key: str, t0: float, count_key: str | None = None) -> dict:
+    """Return state['timings'] with the time since t0 (ms) added to `key`."""
+    t = dict(state.get("timings") or {})
+    t[key] = t.get(key, 0) + int((time.perf_counter() - t0) * 1000)
+    if count_key:
+        t[count_key] = t.get(count_key, 0) + 1
+    return t
+
+
 def _out(w: dict) -> dict:
     return {k: w[k] for k in (*_LISTS, "context")}
 
@@ -151,23 +160,28 @@ class AgentNodes:
         if iterations >= self.settings.agent_max_steps:
             errors.append("step_limit_reached")
             return {"requested_calls": [], "final_response": FALLBACK_STEP_LIMIT, "errors": errors}
+        t0 = time.perf_counter()
         try:
             reply = self.llm.chat(state["messages"], self.registry.schemas_for(state.get("role")))
         except LLMError as exc:
             errors.append(f"llm_error: {exc}")
             return {"requested_calls": [], "final_response": FALLBACK_LLM_DOWN, "errors": errors,
-                    "iterations": iterations + 1}
+                    "iterations": iterations + 1, "timings": _add_time(state, "llm_ms", t0, "llm_calls")}
+        timings = _add_time(state, "llm_ms", t0, "llm_calls")
         if reply.tool_calls:
             messages = list(state["messages"]) + [assistant_message(reply)]
             calls = [{"id": c.id, "name": c.name, "arguments": c.arguments} for c in reply.tool_calls]
-            return {"messages": messages, "requested_calls": calls, "iterations": iterations + 1}
+            return {"messages": messages, "requested_calls": calls, "iterations": iterations + 1,
+                    "timings": timings}
         text = (reply.content or "").strip()
-        return {"requested_calls": [], "final_response": text or FALLBACK_EMPTY, "iterations": iterations + 1}
+        return {"requested_calls": [], "final_response": text or FALLBACK_EMPTY, "iterations": iterations + 1,
+                "timings": timings}
 
     def execute_tools(self, state: AgentState) -> dict:
         w = _working(state)
         ctx = ToolContext(state.get("user_id"), state.get("role"))
         messages = list(state["messages"])
+        batch_t0 = time.perf_counter()
         for call in state.get("requested_calls", []):
             t0 = time.perf_counter()
             result = self._run(call["name"], call["arguments"], ctx)
@@ -181,8 +195,10 @@ class AgentNodes:
                 what = result.data["what"]
                 pending = {"tool": call["name"], "args": result.data["args"], "what": what}
                 return {**_out(w), "messages": messages, "pending_action": pending, "awaiting_confirmation": True,
-                        "final_response": CONFIRM_TEMPLATE.format(what=what), "requested_calls": []}
-        return {**_out(w), "messages": messages, "requested_calls": []}
+                        "final_response": CONFIRM_TEMPLATE.format(what=what), "requested_calls": [],
+                        "timings": _add_time(state, "tools_ms", batch_t0)}
+        return {**_out(w), "messages": messages, "requested_calls": [],
+                "timings": _add_time(state, "tools_ms", batch_t0)}
 
     def finalize(self, state: AgentState) -> dict:
         text = (state.get("final_response") or "").strip() or FALLBACK_EMPTY

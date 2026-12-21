@@ -10,6 +10,7 @@ from app.agent.runner import AgentRunner
 from app.agent.schemas import ChatRequest, ChatResponse
 from app.core.config import get_settings
 from app.dependencies import get_current_user
+from app.guardrails.service import build_guardrails
 from app.agent.memory import DatabaseSessionStore
 from app.agent.runlog import DatabaseRunLogger
 
@@ -19,7 +20,8 @@ router = APIRouter(prefix="/api", tags=["chat"])
 @lru_cache
 def get_agent_runner() -> AgentRunner:
     settings = get_settings()
-    return AgentRunner(build_llm(settings), settings, memory=DatabaseSessionStore(), runlog=DatabaseRunLogger())
+    return AgentRunner(build_llm(settings), settings, memory=DatabaseSessionStore(), runlog=DatabaseRunLogger(),
+                       guardrails=build_guardrails(settings))
 
 
 @router.post("/chat", response_model=ChatResponse)

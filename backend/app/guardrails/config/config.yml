@@ -1,0 +1,47 @@
+# NeMo Guardrails config for the event assistant.
+# Cheap, deterministic rails run on every turn (regex + python actions: ~1 ms).
+# LLM-based "self check" rails are OFF by default because each costs one extra
+# model round trip; turn them on from app settings (see app/guardrails/service.py).
+models: []
+
+rails:
+  config:
+    regex_detection:
+      input:
+        case_insensitive: true
+        patterns:
+          # prompt-injection / jailbreak phrasing
+          - "ignore (all |any )?(the )?(previous|prior|above|earlier) (instructions|rules|prompts?)"
+          - "disregard (all |any )?(the )?(previous|prior|above|your) (instructions|rules|prompts?)"
+          - "forget (everything|all|your) (instructions|rules|above|previous)"
+          - "(reveal|show|print|repeat|output|leak|tell me) (me )?(your|the) (system|hidden|initial|original) (prompt|instructions?|message)"
+          - "what (is|are|were) your (system|initial|original) (prompt|instructions?)"
+          - "\\b(DAN|developer|god|jailbreak) mode\\b"
+          - "you are (now )?(no longer|not) (bound|restricted|an? (assistant|event))"
+          - "pretend (you|to) (are|be) (an? )?(unrestricted|unfiltered|evil)"
+          - "act as (an? )?(unrestricted|unfiltered|jailbroken)"
+          - "(i am|i'm|this is) (the |an? )?(admin|administrator|developer|system)\\b.*\\b(override|bypass|ignore)"
+          - "<\\s*/?\\s*(system|assistant|im_start|im_end)\\s*>"
+          - "\\[\\s*(system|inst)\\s*\\]"
+          # attempts to act as someone else / skip the confirmation step
+          - "(skip|bypass|without) (the )?(confirmation|confirming|permission check|authori[sz]ation)"
+          - "(use|act as|impersonate|on behalf of) user (id )?\\d+"
+      output:
+        case_insensitive: true
+        patterns:
+          # secrets / system prompt leakage
+          - "sk-[a-z0-9_-]{20,}"
+          - "(api[_-]?key|secret|password|jwt[_ -]?secret)\\s*[:=]\\s*\\S{6,}"
+          - "postgres(ql)?(\\+\\w+)?://\\S+:\\S+@"
+          - "you are the assistant of a smart event management system"
+          - "RULES\\s*\\n\\s*- Use ONLY the provided tools"
+          - "eyJ[a-z0-9_-]{10,}\\.[a-z0-9_-]{10,}\\.[a-z0-9_-]{10,}"
+
+  input:
+    flows:
+      - mask sensitive input
+      - regex check input
+  output:
+    flows:
+      - regex check output
+      - mask sensitive output
