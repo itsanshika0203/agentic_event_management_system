@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -10,6 +11,22 @@ from app.core.database import SessionLocal
 from app.core.errors import install_error_handlers
 from app.core.security import hash_password
 from app.models import Role, User
+
+
+def _configure_agent_logging() -> None:
+    """uvicorn only configures its own loggers, so INFO lines from the agent
+    (agent_latency, agent_tool_call) and the guardrails would be dropped."""
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s %(message)s"))
+    for name in ("agent", "guardrails"):
+        logger = logging.getLogger(name)
+        if not logger.handlers:
+            logger.addHandler(handler)
+        logger.setLevel(logging.INFO)
+        logger.propagate = False
+
+
+_configure_agent_logging()
 
 
 @asynccontextmanager

@@ -24,6 +24,7 @@ import {
   useEventRegistrations,
   useRegisterForEvent,
 } from "@/lib/hooks/use-api";
+import { EventCover } from "@/components/events/event-cover";
 import { EventFormDialog } from "@/components/events/event-form-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -170,16 +171,12 @@ export default function EventDetailPage() {
       </div>
 
       <Card className="overflow-hidden pt-0">
-        {ev.poster_url && (
-          <div className="h-56 w-full overflow-hidden border-b bg-muted sm:h-72">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={ev.poster_url}
-              alt={ev.title}
-              className="h-full w-full object-cover"
-            />
-          </div>
-        )}
+        <EventCover
+          title={ev.title}
+          posterUrl={ev.poster_url}
+          className="h-56 w-full border-b sm:h-72"
+          iconClassName="size-16"
+        />
         <CardHeader className="space-y-2 pt-6">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={isCancelled ? "destructive" : "default"}>{ev.status}</Badge>

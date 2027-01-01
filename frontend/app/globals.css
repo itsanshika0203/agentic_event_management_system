@@ -128,3 +128,27 @@
     @apply font-sans;
   }
 }
+/* Keep workspace content on white surfaces over a cool gradient. */
+html:not(.dark) [data-slot="sidebar-wrapper"] {
+  --primary: #4338ca;
+  --primary-foreground: white;
+  --foreground: #172343;
+  --muted: #eff3ff;
+  --muted-foreground: #52617c;
+  --sidebar-accent: #e5eaff;
+  --sidebar-accent-foreground: #3730a3;
+}
+html:not(.dark) [data-slot="sidebar-inset"] {
+  background: linear-gradient(118deg, #dedfff, #eef5ff 52%, #cef4f2) fixed;
+}
+html:not(.dark) [data-slot="sidebar-inner"] {
+  background: linear-gradient(165deg, white 28%, #e8edff);
+}
+html:not(.dark) [data-slot="sidebar-wrapper"] [data-active="true"][data-sidebar="menu-button"],
+html:not(.dark) [data-slot="sidebar-inset"] .bg-primary.text-primary-foreground {
+  background-image: linear-gradient(110deg, #5145cd, #215fb9);
+  color: white;
+}
+html:not(.dark) [data-slot="sidebar-inset"] [data-slot="card"] {
+  box-shadow: 0 5px 18px #263d8310, 0 0 0 1px #48569618;
+}

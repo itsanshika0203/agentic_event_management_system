@@ -17,6 +17,7 @@ import { useAuth } from "@/lib/auth";
 import { toUserMessage } from "@/lib/errors";
 import { useEvents, useVenues } from "@/lib/hooks/use-api";
 import type { EventOut } from "@/lib/types";
+import { EventCover } from "@/components/events/event-cover";
 import { EventFormDialog } from "@/components/events/event-form-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -241,23 +242,14 @@ function EventsListInner() {
                 className="flex flex-col justify-between overflow-hidden pt-0"
                 data-testid={`event-card-${ev.id}`}
               >
-                {ev.poster_url ? (
-                  <Link href={`/events/${ev.id}`} className="block aspect-video w-full overflow-hidden bg-muted">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={ev.poster_url}
-                      alt={ev.title}
-                      className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
-                    />
-                  </Link>
-                ) : (
-                  <Link
-                    href={`/events/${ev.id}`}
-                    className="flex aspect-video w-full items-center justify-center bg-muted/50 text-muted-foreground"
-                  >
-                    <CalendarIcon className="size-8 opacity-35" />
-                  </Link>
-                )}
+                <Link href={`/events/${ev.id}`} className="block aspect-video w-full overflow-hidden">
+                  <EventCover
+                    title={ev.title}
+                    posterUrl={ev.poster_url}
+                    className="h-full w-full"
+                    imageClassName="transition-transform duration-300 hover:scale-105"
+                  />
+                </Link>
                 <CardHeader className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <Badge variant={statusBadgeVariant(ev.status)}>{ev.status}</Badge>
@@ -328,14 +320,24 @@ function EventsListInner() {
                 {data.items.map((ev) => (
                   <TableRow key={ev.id}>
                     <TableCell className="font-medium">
-                      <Link href={`/events/${ev.id}`} className="hover:underline">
-                        {ev.title}
-                      </Link>
-                      {ev.my_registration_status === "REGISTERED" && (
-                        <Badge variant="secondary" className="ml-2">
-                          Registered
-                        </Badge>
-                      )}
+                      <div className="flex items-center gap-3">
+                        <EventCover
+                          title={ev.title}
+                          posterUrl={ev.poster_url}
+                          className="size-10 shrink-0 rounded-md"
+                          iconClassName="size-5"
+                        />
+                        <div>
+                          <Link href={`/events/${ev.id}`} className="hover:underline">
+                            {ev.title}
+                          </Link>
+                          {ev.my_registration_status === "REGISTERED" && (
+                            <Badge variant="secondary" className="ml-2">
+                              Registered
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell className="tabular-nums">
                       {ev.date} {ev.time}

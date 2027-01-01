@@ -28,7 +28,7 @@ flowchart LR
   Agent --> DB
 ```
 
-The backend derives the user's identity and role from the signed-in session. LangGraph selects tools, application services enforce the business rules, and PostgreSQL stores records, assistant conversations, and activity. The knowledge pipeline extracts and indexes the bundled policy PDFs. Local feature hashing powers retrieval by default. OpenAI embeddings are available as a separate option.
+The backend derives the user's identity and role from the signed-in session. LangGraph selects tools, application services enforce the business rules, and PostgreSQL stores records, assistant conversations, and activity. The knowledge pipeline extracts and indexes the bundled policy PDFs. Local feature hashing powers retrieval by default.
 
 ## Tech stack
 
@@ -38,7 +38,7 @@ The backend derives the user's identity and role from the signed-in session. Lan
 | UI and data fetching | Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form, Zod | Styles the interface, caches API data, and validates forms and API responses. |
 | API and authentication | Python 3.12, FastAPI, Uvicorn, Pydantic, PyJWT, Argon2 via pwdlib | Serves the REST API, validates requests, issues JWTs, hashes passwords, and enforces participant and admin permissions. |
 | Database and migrations | PostgreSQL, SQLAlchemy, psycopg, Alembic | Persists events, venues, registrations, users, and agent activity. Alembic applies schema changes. |
-| AI assistant | LangGraph, OpenRouter, OpenAI Python SDK | LangGraph manages the conversation and calls tools. The SDK sends chat requests to OpenRouter, which routes them to the configured model. |
+| AI assistant | LangGraph, OpenRouter | LangGraph manages the conversation and calls tools. OpenRouter routes requests to the configured model. |
 | Policy retrieval | pypdf, LangChain text splitters, pgvector | Extracts PDF text, splits it into chunks, and retrieves relevant passages by vector similarity. The default embedder runs locally. |
 | Testing and runtime | pytest, HTTPX, Vitest, Playwright, GitHub Actions, Docker Compose | Tests backend workflows, frontend behavior, and browser flows. Compose runs the web app, API, and database together. |
 
@@ -55,8 +55,7 @@ You need Docker with Compose. Start Docker Desktop if you're on Windows or macOS
    | `JWT_SECRET` | Use a long, random value. |
    | `SEED_ADMIN_PASSWORD` | Set a strong password for the initial `admin@example.com` account. This takes effect when the account is first created. |
    | `OPENROUTER_API_KEY` | Set your OpenRouter key to enable live AI chat. |
-   | `OPENROUTER_MODEL` | Defaults to `openai/gpt-4o-mini` through OpenRouter. Choose a model that supports tool calling if you override it. |
-   | `OPENAI_API_KEY` | Optional key for policy embeddings. Leave blank to use local embeddings. |
+   | `OPENROUTER_MODEL` | Keep the default in `.env.example` or choose another OpenRouter model that supports tool calling. |
 
 3. Build and start the stack. The backend applies database migrations at startup.
 
@@ -73,7 +72,7 @@ You need Docker with Compose. Start Docker Desktop if you're on Windows or macOS
 
 5. Open [EventIQ](http://localhost:3000). Sign in as `admin@example.com` with your configured admin password, or use **Create an account** to try the participant experience.
 
-The seed command adds five venues, twelve upcoming events, and six policy documents. You can run it again. It keeps existing events for the same date and skips conflicting venue slots. Enter event and availability times in UTC.
+On a fresh database, the seed command creates five venues and twelve events starting on Saturday, then indexes six policy documents. You can run it again. It keeps existing events for the same date and skips conflicting venue slots. Enter event and availability times in UTC.
 
 ### Troubleshooting
 
@@ -86,7 +85,7 @@ The seed command adds five venues, twelve upcoming events, and six policy docume
 
 ## Walk through the MVP
 
-1. Sign in as a participant, open **AI Assistant**, and ask **“Find an AI workshop this weekend.”**
+1. Sign in as a participant, choose an upcoming event in **Events**, and ask **AI Assistant** to find it by name. For the seeded catalog, try **“Find the AI Workshop.”**
 2. Ask **“How many spots are left, and can you register me for it?”** Check the booking in **My Registrations**.
 3. Ask **“What is the cancellation policy?”** Check that the answer names the policy document it used.
 4. Ask to cancel the registration and confirm when prompted. Verify the updated status in **My Registrations**.
@@ -131,14 +130,14 @@ Each run records where the time went, split into `guard_in_ms`, `llm_ms` (with `
 - `python -m evals.run_evals agent` prints p50, p95 and the mean time per stage.
 - `agent_runs.latency_ms` and each tool call's `latency_ms` are still stored in the database.
 
-The model calls dominate: the agent loop makes one LLM call per step, so multi-step requests (search, check availability, register) take several sequential calls. Measure first, then reduce the number of LLM calls, run independent tool calls in parallel, keep the system prompt prefix stable so provider prompt caching applies, and use a smaller model for simple turns. The guardrails themselves take about 20 ms per check. The rails load at app startup, not on the first chat request.
+The model calls dominate: the agent loop makes one LLM call per step, so multi-step requests (search, check availability, register) take several sequential calls. Measure first, then reduce the number of LLM calls, run independent tool calls in parallel, keep the system prompt prefix stable so provider prompt caching applies, and use a smaller model for simple turns. In the Docker setup the guardrails take roughly 30 to 100 ms per check, about 2% of a typical turn, and a blocked request returns in under 100 ms because it never calls the model. The rails load at app startup, not on the first chat request.
 
 ## Tests and project status
 
 - **Backend** — From `backend` with Python 3.12 (3.10 or newer is required by `nemoguardrails`), run `python -m pip install -r requirements.txt pytest httpx`, then `python -m pytest -q`. The tests exercise event scheduling, registrations, and the assistant with scripted model replies. CI also applies migrations and tests pgvector retrieval on PostgreSQL.
 - **Frontend** — From `frontend`, run `npm ci`, `npm run typecheck`, `npm test`, and `npm run build`. For desktop and mobile browser coverage, run `npx playwright install chromium` followed by `npm run e2e`. Browser tests use mock data.
 
-The MVP has been merged into `main`. Backend and frontend checks passed for the integration. Live tool calling through OpenRouter still needs a smoke test with a configured key, and cloud deployment is pending.
+Local testing verified event search and seat availability through the live assistant. Use the [MVP walkthrough](#walk-through-the-mvp) to test registration and cancellation with a test account.
 
 ## Repository layout
 
@@ -154,8 +153,12 @@ The MVP has been merged into `main`. Backend and frontend checks passed for the 
 
 ## Contributions
 
-- **Anshika Agrawal ([@itsanshika0203](https://github.com/itsanshika0203)) — MVP integration.** Brought the frontend into `main` and integrated the event and venue APIs, LangGraph tools, and policy retrieval with the shared backend and UI. Added the verification workflows, Docker setup, demo catalog, OpenRouter configuration, and project documentation. Implemented the NeMo Guardrails input and output rails, the guardrail and agent evaluation suites, and the per-stage latency measurement. [PR #3](https://github.com/itsanshika0203/agentic_event_management_system/pull/3) · [PR #6](https://github.com/itsanshika0203/agentic_event_management_system/pull/6) · [PR #7](https://github.com/itsanshika0203/agentic_event_management_system/pull/7) · [PR #10](https://github.com/itsanshika0203/agentic_event_management_system/pull/10)
-- **Shravan Kumar [@shravan0106](https://github.com/shravan0106) — Backend foundation.** Restored the FastAPI backend covering authentication, roles, participant registration, and the dashboard and observability APIs. [PR #4](https://github.com/itsanshika0203/agentic_event_management_system/pull/4)
-- **Akash Patil [@patilakashpatil09-collab](https://github.com/patilakashpatil09-collab) — Events, venues, and policy retrieval.** Contributed event and venue models and services, availability rules, seed data, and the policy PDFs and retrieval pipeline incorporated during integration. [PR #1](https://github.com/itsanshika0203/agentic_event_management_system/pull/1)
-- **Avni Tiwari[@avnitiwari200625-hue](https://github.com/avnitiwari200625-hue) — LangGraph assistant.** Contributed the agent graph, nine tools, chat API, role and confirmation checks, and agent tests. [PR #5](https://github.com/itsanshika0203/agentic_event_management_system/pull/5)
-- **Ashfin Ashfi[@ashfinashfi](https://github.com/ashfinashfi) — Frontend.** Contributed the Next.js application, mock API workflows, frontend checks, and sample environment configuration. [PR #2](https://github.com/itsanshika0203/agentic_event_management_system/pull/2)
+| Team member | Responsibilities | Pull requests |
+| --- | --- | --- |
+| **Anshika Agrawal** [@itsanshika0203](https://github.com/itsanshika0203) | **Team lead, integration and AI safety.** Integrated the frontend, backend APIs, LangGraph tools and policy retrieval. Implemented NeMo input and output guardrails, configured Docker and OpenRouter, and added automated checks and the demo catalog. | [PR #3](https://github.com/itsanshika0203/agentic_event_management_system/pull/3) [PR #6](https://github.com/itsanshika0203/agentic_event_management_system/pull/6) [PR #7](https://github.com/itsanshika0203/agentic_event_management_system/pull/7) [PR #10](https://github.com/itsanshika0203/agentic_event_management_system/pull/10) |
+| **Avni Tiwari** [@avnitiwari200625-hue](https://github.com/avnitiwari200625-hue) | **AI assistant.** Built the LangGraph workflow, nine tools and chat API. Added role checks, cancellation confirmation and agent tests. | [PR #5](https://github.com/itsanshika0203/agentic_event_management_system/pull/5) |
+| **Amrutha Thotakura** | **Evaluation and presentation.** Evaluated the assistant and guardrails, measured latency at each processing stage, analyzed results and prepared the project presentation. | &mdash; |
+| **Ashfin Ashfi** [@ashfinashfi](https://github.com/ashfinashfi) | **Frontend.** Developed the Next.js interface, mock API workflows, frontend checks and sample environment configuration. | [PR #2](https://github.com/itsanshika0203/agentic_event_management_system/pull/2) |
+| **Shravan Kumar** [@shravan0106](https://github.com/shravan0106) | **Backend.** Restored FastAPI services for authentication, user roles, participant registration, dashboard statistics and activity monitoring. | [PR #4](https://github.com/itsanshika0203/agentic_event_management_system/pull/4) |
+| **Hemanth Surnidi** | **Documentation and reporting.** Documented the system architecture, implementation and workflows, and prepared the final project report. | &mdash; |
+| **Akash Patil** [@patilakashpatil09-collab](https://github.com/patilakashpatil09-collab) | **Events, venues and policy retrieval.** Developed event and venue models, scheduling services and availability checks. Provided seed data, policy documents and the retrieval pipeline. | [PR #1](https://github.com/itsanshika0203/agentic_event_management_system/pull/1) |
