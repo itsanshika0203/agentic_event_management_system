@@ -12,6 +12,16 @@ EventIQ helps organizers schedule events and manage venues, and gives participan
 
 Event scheduling checks for overlapping bookings and limits event capacity to the venue's capacity. Registration checks prevent duplicate bookings and enforce capacity. The dashboard summarizes events and registrations, and the activity view shows tool calls, errors, and latency.
 
+## Screenshots
+
+| Homepage | Participant dashboard |
+| --- | --- |
+| ![EventIQ landing page](docs/screenshots/EventIQ-Homepage.png) | ![Registration trends, upcoming events and recent activity](docs/screenshots/EventIQ-User-Dashboard.png) |
+| **AI assistant** | **Agent Activity** |
+| ![Finding the Robotics Live Demo, checking seats and requesting registration](docs/screenshots/EventIQ-Assistant-Registration.png) | ![Admin dashboard showing requests, tool calls, status and latency](docs/screenshots/EventIQ-Activity.png) |
+
+The participant dashboard shows sample activity. The booking confirmation in the chat is simulated. Agent Activity metrics reflect the selected date range.
+
 ## How it works
 
 ```mermaid
@@ -72,7 +82,7 @@ You need Docker with Compose. Start Docker Desktop if you're on Windows or macOS
 
 5. Open [EventIQ](http://localhost:3000). Sign in as `admin@example.com` with your configured admin password, or use **Create an account** to try the participant experience.
 
-On a fresh database, the seed command creates five venues and twelve events starting on Saturday, then indexes six policy documents. You can run it again. It keeps existing events for the same date and skips conflicting venue slots. Enter event and availability times in UTC.
+On a fresh database, the seed command creates five venues and twelve events starting on Saturday, then indexes six policy documents. The seeded catalog differs from the screenshots. You can run it again. It keeps existing events for the same date and skips conflicting venue slots. Enter event and availability times in UTC.
 
 ### Troubleshooting
 
